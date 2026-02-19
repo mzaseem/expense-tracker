@@ -106,6 +106,8 @@ describe("Authenticated Shell", () => {
     });
   });
 
+  // TODO: This test should also include the splitting logic and verify that the expense is split correctly.
+  // This should go under the AddExpenseForm test file.
   test("submitting expense form creates expense in database and returns to shell", async ({
     client,
     userId,

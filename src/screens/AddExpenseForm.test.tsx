@@ -1,6 +1,6 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
 import { test, renderWithConvex } from "../test/convex.setup";
 import { api } from "../../convex/_generated/api";
 import { AddExpenseForm } from "./AddExpenseForm";
@@ -168,6 +168,51 @@ describe("AddExpenseForm", () => {
     await user.click(checkboxes[1]);
     expect(screen.queryByText("₹450.00")).not.toBeInTheDocument();
     expect(screen.getAllByText("₹225.00")).toHaveLength(2);
+  });
+
+  test("payer unchecked — onSave called with splits excluding payer", async ({
+    client,
+    createUser,
+    userId,
+  }) => {
+    const user = userEvent.setup();
+    await client.mutation(api.users.setDisplayName, { displayName: "Alice" });
+    await client.mutation(api.rooms.createRoom, { name: "Flat 42" });
+    const room = await client.query(api.rooms.getCurrentRoom, {});
+
+    const bob = await createUser();
+    await bob.mutation(api.users.setDisplayName, { displayName: "Bob" });
+    await bob.mutation(api.rooms.joinRoom, { inviteCode: room!.inviteCode });
+
+    const charlie = await createUser();
+    await charlie.mutation(api.users.setDisplayName, { displayName: "Charlie" });
+    await charlie.mutation(api.rooms.joinRoom, { inviteCode: room!.inviteCode });
+
+    const onSave = vi.fn();
+    renderWithConvex(
+      <AddExpenseForm onClose={() => {}} onSave={onSave} />,
+      client,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Amount")).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText("Amount"), "300");
+    await user.type(screen.getByLabelText("Description"), "Dinner");
+
+    // Uncheck Alice ("You" — first checkbox)
+    const checkboxes = screen.getAllByRole("checkbox");
+    await user.click(checkboxes[0]);
+
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    expect(onSave).toHaveBeenCalledOnce();
+    const savedData = onSave.mock.calls[0][0];
+    // Two splits (Bob and Charlie), each ₹150
+    expect(savedData.splits).toHaveLength(2);
+    expect(savedData.splits.every((s: { userId: string }) => s.userId !== userId)).toBe(true);
+    savedData.splits.forEach((s: { amount: number }) => expect(s.amount).toBe(150));
   });
 
   test("Select All / Unselect All toggles all members", async ({

@@ -25,6 +25,9 @@ export const createExpense = mutation({
       .first();
     if (!membership) throw new Error("Not a room member");
 
+    if (args.splits.length === 0)
+      throw new Error("At least one member must be selected");
+
     const expenseId = await ctx.db.insert("expenses", {
       roomId: membership.roomId,
       paidBy: userId,

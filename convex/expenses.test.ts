@@ -24,6 +24,15 @@ describe("Backend guards: expenses", () => {
       client.mutation(api.expenses.createExpense, expenseArgs()),
     ).rejects.toThrow("Not a room member");
   });
+
+  test("createExpense throws when splits is empty", async ({ client }) => {
+    await client.mutation(api.users.setDisplayName, { displayName: "Alice" });
+    await client.mutation(api.rooms.createRoom, { name: "Flat 42" });
+    await expect(
+      client.mutation(api.expenses.createExpense, expenseArgs({ splits: [] })),
+    ).rejects.toThrow("At least one member must be selected");
+  });
+
 });
 
 describe("getExpenses", () => {
